@@ -293,12 +293,12 @@ export const reportsService = {
     await fetchExport('/reports/provision/export', params, 'relatorio-provisao.xlsx')
   },
 
-  async byCategory(params: { from?: string; to?: string } & ReportScopeParams): Promise<CategoryReport> {
+  async byCategory(params: { from?: string; to?: string; category_id?: string } & ReportScopeParams): Promise<CategoryReport> {
     const response = await http.get<ApiResponse<CategoryReport>>('/reports/by-category', { params })
     return response.data.data
   },
 
-  async byCategoryExport(params: { from?: string; to?: string } & ReportScopeParams): Promise<void> {
+  async byCategoryExport(params: { from?: string; to?: string; category_id?: string } & ReportScopeParams): Promise<void> {
     await fetchExport('/reports/by-category/export', params, 'relatorio-por-categoria.xlsx')
   },
 

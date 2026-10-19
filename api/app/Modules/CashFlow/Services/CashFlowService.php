@@ -68,7 +68,7 @@ class CashFlowService
             if ($categoryId || $costCenterId) {
                 $slices = array_values(array_filter(
                     $slices,
-                    fn (array $slice) => ($categoryId === null || $slice['category_id'] === $categoryId)
+                    fn (array $slice) => ClassificationSlices::matchesCategory($slice, $categoryId)
                         && ($costCenterId === null || $slice['cost_center_id'] === $costCenterId),
                 ));
                 $value = round(array_sum(array_column($slices, 'value')), 2);

@@ -28,7 +28,7 @@ export function useProvisionReport(params: { from?: string; to?: string; days?: 
   })
 }
 
-export function useCategoryReport(params: { from?: string; to?: string } & ReportScopeParams) {
+export function useCategoryReport(params: { from?: string; to?: string; category_id?: string } & ReportScopeParams) {
   return useQuery({
     queryKey: queryKeys.reports.byCategory(params),
     queryFn: () => reportsService.byCategory(params),

@@ -110,7 +110,7 @@ final class ClassificationSlices
                 continue;
             }
 
-            if ($categoryId !== null && $categoryId !== '' && $slice['category_id'] !== $categoryId) {
+            if (! self::matchesCategory($slice, $categoryId)) {
                 continue;
             }
 
@@ -118,6 +118,21 @@ final class ClassificationSlices
         }
 
         return round($total, 2);
+    }
+
+    /**
+     * A categoria selecionada pode ser uma categoria principal ou uma subcategoria.
+     *
+     * @param  array{category_id?: ?string, subcategory_id?: ?string}  $slice
+     */
+    public static function matchesCategory(array $slice, ?string $categoryId): bool
+    {
+        if ($categoryId === null || $categoryId === '') {
+            return true;
+        }
+
+        return ($slice['category_id'] ?? null) === $categoryId
+            || ($slice['subcategory_id'] ?? null) === $categoryId;
     }
 
     /**

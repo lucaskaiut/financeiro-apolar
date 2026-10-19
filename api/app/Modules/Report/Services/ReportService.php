@@ -9,6 +9,7 @@ use App\Modules\Account\Models\Settlement;
 use App\Modules\Account\Support\ClassificationSlices;
 use App\Modules\CashFlow\Services\CashFlowService;
 use App\Modules\Category\Enums\CategoryType;
+use App\Modules\Category\Models\Category;
 use App\Modules\BankAccount\Models\BankAccount;
 use App\Modules\CostCenter\Models\CostCenter;
 use Carbon\Carbon;
@@ -527,7 +528,7 @@ class ReportService
      *
      * @return array<string, mixed>
      */
-    public function byCategory(?string $from = null, ?string $to = null, ?string $bankAccountId = null, ?string $costCenterId = null): array
+    public function byCategory(?string $from = null, ?string $to = null, ?string $bankAccountId = null, ?string $costCenterId = null, ?string $categoryId = null): array
     {
         $allTime = $from === null && $to === null;
 
@@ -535,6 +536,7 @@ class ReportService
             ->countingFinancially()
             ->forBankAccount($bankAccountId)
             ->forCostCenter($costCenterId)
+            ->forCategory($categoryId)
             ->with(['account' => fn ($q) => $q->with(ClassificationSlices::withAccount())]);
 
         if (! $allTime) {
@@ -575,6 +577,10 @@ class ReportService
                     continue;
                 }
 
+                if (! ClassificationSlices::matchesCategory($slice, $categoryId)) {
+                    continue;
+                }
+
                 if ($slice['category_type'] !== CategoryType::Expense->value || $slice['category_name'] === null) {
                     continue;
                 }
@@ -611,7 +617,7 @@ class ReportService
             'to' => $allTime ? null : $toDate->toDateString(),
             'expense' => $this->asList($expense),
             'groups' => $groups,
-            'matrix' => $this->buildCategoryMatrix($settlements, $fromDate, $toDate, $costCenterId),
+            'matrix' => $this->buildCategoryMatrix($settlements, $fromDate, $toDate, $costCenterId, $categoryId),
         ];
     }
 
@@ -621,7 +627,7 @@ class ReportService
      * @param  \Illuminate\Support\Collection<int, Settlement>  $settlements
      * @return array<string, mixed>
      */
-    private function buildCategoryMatrix($settlements, Carbon $from, Carbon $to, ?string $costCenterId = null): array
+    private function buildCategoryMatrix($settlements, Carbon $from, Carbon $to, ?string $costCenterId = null, ?string $categoryId = null): array
     {
         [$columns, $monthKeys] = $this->buildMonthColumns($from, $to);
         $groupsMap = [];
@@ -641,6 +647,10 @@ class ReportService
 
             foreach (ClassificationSlices::forAmount($account, (float) $settlement->value) as $slice) {
                 if (! $this->sliceMatchesCostCenter($slice, $costCenterId)) {
+                    continue;
+                }
+
+                if (! ClassificationSlices::matchesCategory($slice, $categoryId)) {
                     continue;
                 }
 
@@ -1519,6 +1529,15 @@ class ReportService
         return CostCenter::query()->where('uuid', $costCenterId)->value('name') ?? 'Centro de custo';
     }
 
+    private function resolveCategoryFilterLabel(?string $categoryId): ?string
+    {
+        if ($categoryId === null || $categoryId === '') {
+            return null;
+        }
+
+        return Category::query()->where('uuid', $categoryId)->value('name') ?? 'Categoria';
+    }
+
     private function resolveReportScopeLabel(?string $bankAccountId, ?string $costCenterId): string
     {
         $parts = [];
@@ -1804,24 +1823,26 @@ class ReportService
         });
     }
 
-    public function byCategoryExport(?string $from = null, ?string $to = null, ?string $bankAccountId = null, ?string $costCenterId = null): \Symfony\Component\HttpFoundation\StreamedResponse
+    public function byCategoryExport(?string $from = null, ?string $to = null, ?string $bankAccountId = null, ?string $costCenterId = null, ?string $categoryId = null): \Symfony\Component\HttpFoundation\StreamedResponse
     {
-        $data = $this->byCategory($from, $to, $bankAccountId, $costCenterId);
+        $data = $this->byCategory($from, $to, $bankAccountId, $costCenterId, $categoryId);
         $matrix = $data['matrix'];
         $fromLabel = Carbon::parse($data['from'])->format('d/m/Y');
         $toLabel = Carbon::parse($data['to'])->format('d/m/Y');
         $costCenterLabel = $this->resolveReportScopeLabel($bankAccountId, $costCenterId);
+        $categoryLabel = $this->resolveCategoryFilterLabel($categoryId);
         $columnKeys = array_column($matrix['columns'], 'key');
         $columnLabels = array_column($matrix['columns'], 'label');
 
-        return $this->streamXlsx('relatorio-por-categoria.xlsx', 'Por categoria', function (Worksheet $sheet) use ($matrix, $fromLabel, $toLabel, $costCenterLabel, $columnKeys, $columnLabels): void {
+        return $this->streamXlsx('relatorio-por-categoria.xlsx', 'Por categoria', function (Worksheet $sheet) use ($matrix, $fromLabel, $toLabel, $costCenterLabel, $categoryLabel, $columnKeys, $columnLabels): void {
             $headerRow = $this->applyXlsxTitleBlock(
                 $sheet,
                 'Relatório por categoria',
-                [
+                array_values(array_filter([
                     "Período: {$fromLabel} até {$toLabel}",
                     "Conta bancária: {$costCenterLabel}",
-                ],
+                    filled($categoryLabel) ? "Categoria: {$categoryLabel}" : null,
+                ])),
                 sprintf(
                     'Total geral: R$ %s',
                     number_format((float) $matrix['grand_total']['total'], 2, ',', '.'),

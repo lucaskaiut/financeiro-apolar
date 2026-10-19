@@ -55,13 +55,14 @@ class FinanceTest extends TestCase
         ])->assertCreated()->json('data.id');
     }
 
-    private function createCategory(string $type = 'expense', string $name = 'Fornecedores'): string
+    private function createCategory(string $type = 'expense', string $name = 'Fornecedores', ?string $parentId = null): string
     {
         $response = $this->postJson('/api/categories', [
             'name' => $name,
             'type' => $type,
             'color' => '#6366f1',
             'status' => 'active',
+            'parent_id' => $parentId,
         ])->assertCreated();
 
         return $response->json('data.id');
@@ -1637,6 +1638,90 @@ OFX;
         $this->getJson('/api/reports/by-bank-account')->assertOk();
         $this->getJson('/api/reports/cash-flow')->assertOk();
         $this->getJson('/api/reports/payables')->assertOk();
+    }
+
+    public function test_accounts_and_category_report_filter_by_category_and_subcategory(): void
+    {
+        $tenant = $this->createTenantWithRoles();
+        Sanctum::actingAs($this->createAdmin($tenant));
+
+        $bankAccountId = $this->createBankAccount();
+        $categoryId = $this->createCategory('expense', 'Energia');
+        $electricSubcategoryId = $this->createCategory('expense', 'Elétrica', $categoryId);
+        $solarSubcategoryId = $this->createCategory('expense', 'Solar', $categoryId);
+
+        $electricAccountId = $this->postJson('/api/accounts', [
+            'type' => 'payable',
+            'description' => 'Conta de energia elétrica',
+            'bank_account_id' => $bankAccountId,
+            'category_id' => $categoryId,
+            'subcategory_id' => $electricSubcategoryId,
+            'value' => 100,
+            'due_date' => '2026-05-10',
+            'purchase_date' => '2026-05-01',
+        ])->assertCreated()->json('data.0.id');
+
+        $solarAccountId = $this->postJson('/api/accounts', [
+            'type' => 'payable',
+            'description' => 'Conta de energia solar',
+            'bank_account_id' => $bankAccountId,
+            'category_id' => $categoryId,
+            'subcategory_id' => $solarSubcategoryId,
+            'value' => 200,
+            'due_date' => '2026-05-10',
+            'purchase_date' => '2026-05-01',
+        ])->assertCreated()->json('data.0.id');
+
+        $generalAccountId = $this->postJson('/api/accounts', [
+            'type' => 'payable',
+            'description' => 'Conta de energia sem subcategoria',
+            'bank_account_id' => $bankAccountId,
+            'category_id' => $categoryId,
+            'value' => 50,
+            'due_date' => '2026-05-10',
+            'purchase_date' => '2026-05-01',
+        ])->assertCreated()->json('data.0.id');
+
+        $splitAccountId = $this->postJson('/api/accounts', [
+            'type' => 'payable',
+            'description' => 'Rateio de energia',
+            'bank_account_id' => $bankAccountId,
+            'value' => 100,
+            'due_date' => '2026-05-10',
+            'purchase_date' => '2026-05-01',
+            'allocations' => [
+                ['category_id' => $categoryId, 'subcategory_id' => $electricSubcategoryId, 'value' => 60],
+                ['category_id' => $categoryId, 'subcategory_id' => $solarSubcategoryId, 'value' => 40],
+            ],
+        ])->assertCreated()->json('data.0.id');
+
+        $this->getJson("/api/accounts?category_id={$categoryId}")
+            ->assertOk()
+            ->assertJsonPath('meta.total', 4);
+
+        $this->getJson("/api/accounts?category_id={$electricSubcategoryId}")
+            ->assertOk()
+            ->assertJsonPath('meta.total', 2)
+            ->assertJsonFragment(['id' => $electricAccountId])
+            ->assertJsonFragment(['id' => $splitAccountId]);
+
+        foreach ([$electricAccountId, $solarAccountId, $generalAccountId, $splitAccountId] as $accountId) {
+            $this->postJson("/api/accounts/{$accountId}/settle", [
+                'settled_at' => '2026-05-10',
+            ])->assertOk();
+        }
+
+        $parentReport = $this->getJson("/api/reports/by-category?from=2026-05-01&to=2026-05-31&category_id={$categoryId}")
+            ->assertOk()
+            ->json('data');
+        $this->assertEqualsWithDelta(450, collect($parentReport['expense'])->sum('total'), 0.01);
+        $this->assertEqualsWithDelta(450, $parentReport['matrix']['grand_total']['total'], 0.01);
+
+        $electricReport = $this->getJson("/api/reports/by-category?from=2026-05-01&to=2026-05-31&category_id={$electricSubcategoryId}")
+            ->assertOk()
+            ->json('data');
+        $this->assertEqualsWithDelta(160, collect($electricReport['expense'])->sum('total'), 0.01);
+        $this->assertEqualsWithDelta(160, $electricReport['matrix']['grand_total']['total'], 0.01);
     }
 
     public function test_monthly_summary_groups_expenses_by_cost_center(): void

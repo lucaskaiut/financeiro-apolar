@@ -78,6 +78,7 @@ class ReportController extends ApiController
             $request->string('to')->toString() ?: null,
             $request->string('bank_account_id')->toString() ?: null,
             $request->string('cost_center_id')->toString() ?: null,
+            $request->string('category_id')->toString() ?: null,
         ));
     }
 
@@ -95,6 +96,7 @@ class ReportController extends ApiController
             $request->string('to')->toString() ?: null,
             $request->string('bank_account_id')->toString() ?: null,
             $request->string('cost_center_id')->toString() ?: null,
+            $request->string('category_id')->toString() ?: null,
         );
     }
 

@@ -29,7 +29,7 @@ export function CategoryFilterSelect({
   className = 'w-96 min-w-96',
 }: {
   value: string
-  onChange: (value: string) => void
+  onChange: (value: string, option?: SearchSelectOption) => void
   type?: 'income' | 'expense'
   className?: string
 }) {
@@ -41,7 +41,7 @@ export function CategoryFilterSelect({
   return (
     <SearchSelect
       value={value}
-      onChange={(next) => onChange(next)}
+      onChange={(next, option) => onChange(next, option)}
       loadOptions={loadOptions}
       resolveLabel={resolveCategoryLabel}
       placeholder="Todas as categorias"

@@ -247,7 +247,11 @@ class FinancialAccount extends Model
 
         return $query->where(function ($inner) use ($categoryId): void {
             $inner->where('category_id', $categoryId)
-                ->orWhereHas('allocations', fn ($a) => $a->where('category_id', $categoryId));
+                ->orWhere('subcategory_id', $categoryId)
+                ->orWhereHas('allocations', function ($allocation) use ($categoryId): void {
+                    $allocation->where('category_id', $categoryId)
+                        ->orWhere('subcategory_id', $categoryId);
+                });
         });
     }
 

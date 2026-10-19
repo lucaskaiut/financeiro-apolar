@@ -20,6 +20,7 @@ import { buildMonthlySummaryHtml } from '../utils/monthly-summary-html-export'
 import { useColumnTableState } from '../hooks/useColumnTableState'
 import { applyColumnTableState } from '../utils/column-table'
 import { applyColumnFiltersToCategoryMatrix } from '../utils/category-matrix-filter'
+import { CategoryFilterSelect } from '@/modules/categories/components/CategorySearchSelect'
 import {
   Badge,
   Button,
@@ -631,14 +632,21 @@ function CategorySection() {
   const [to, setTo] = useState('')
   const [bankAccountId, setBankAccountId] = useState('')
   const [costCenterId, setCostCenterId] = useState('')
+  const [categoryId, setCategoryId] = useState('')
+  const [categoryLabel, setCategoryLabel] = useState('')
   const [viewerOpen, setViewerOpen] = useState(false)
   const { columnState, renderColumnHeader } = useColumnTableState({ key: 'total', direction: 'desc' })
-  const scopeLabel = buildReportScopeSubtitle([useBankAccountLabel(bankAccountId), useCostCenterLabel(costCenterId)])
+  const scopeLabel = buildReportScopeSubtitle([
+    useBankAccountLabel(bankAccountId),
+    useCostCenterLabel(costCenterId),
+    categoryLabel,
+  ])
   const query = useCategoryReport({
     from: from || undefined,
     to: to || undefined,
     bank_account_id: bankAccountId || undefined,
     cost_center_id: costCenterId || undefined,
+    category_id: categoryId || undefined,
   })
 
   type CategoryRow = { category: string; total: number }
@@ -718,6 +726,7 @@ function CategorySection() {
       to: to || undefined,
       bank_account_id: bankAccountId || undefined,
       cost_center_id: costCenterId || undefined,
+      category_id: categoryId || undefined,
     })
 
   return (
@@ -731,6 +740,15 @@ function CategorySection() {
             onChange={({ from: nextFrom, to: nextTo }) => {
               setFrom(nextFrom)
               setTo(nextTo)
+            }}
+          />
+          <CategoryFilterSelect
+            value={categoryId}
+            type="expense"
+            className="w-56 min-w-56"
+            onChange={(value, option) => {
+              setCategoryId(value)
+              setCategoryLabel(option?.label ?? '')
             }}
           />
           <ReportScopeFilters
