@@ -590,6 +590,41 @@ class FinanceTest extends TestCase
         $this->assertEquals(200, $realized['total_in']);
     }
 
+    public function test_account_can_be_settled_with_value_above_original(): void
+    {
+        $tenant = $this->createTenantWithRoles();
+        Sanctum::actingAs($this->createAdmin($tenant));
+
+        $costCenterId = $this->createBankAccount();
+        $categoryId = $this->createCategory('expense');
+
+        $accountId = $this->postJson('/api/accounts', [
+            'type' => 'payable',
+            'description' => 'Parcela em atraso',
+            'bank_account_id' => $costCenterId,
+            'category_id' => $categoryId,
+            'value' => 1000,
+            'due_date' => '2026-06-01',
+            'purchase_date' => '2026-06-01',
+        ])->json('data.0.id');
+
+        $this->postJson("/api/accounts/{$accountId}/settle", ['value' => 1050.75, 'settled_at' => '2026-06-20'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'settled')
+            ->assertJsonPath('data.value', 1000)
+            ->assertJsonPath('data.settled_amount', 1050.75)
+            ->assertJsonPath('data.remaining_amount', 0);
+
+        $this->putJson("/api/accounts/{$accountId}", ['description' => 'Parcela em atraso (paga)', 'value' => 1000])
+            ->assertOk()
+            ->assertJsonPath('data.settled_amount', 1050.75)
+            ->assertJsonPath('data.settlements.0.value', 1050.75);
+
+        $this->postJson("/api/accounts/{$accountId}/settle", ['value' => 10, 'settled_at' => '2026-06-21'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['account']);
+    }
+
     public function test_multiple_settlements_adjust_last_value_on_account_update(): void
     {
         $tenant = $this->createTenantWithRoles();

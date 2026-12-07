@@ -68,7 +68,7 @@ export default function AccountEditPage() {
                   <div>
                     <p className="text-sm font-medium text-foreground">Conta com baixa registrada</p>
                     <p className="mt-1 text-[13px] text-muted">
-                      Valor baixado: {formatCurrency(query.data.settled_amount)}
+                      Valor original: {formatCurrency(query.data.value)} · Valor liquidado: {formatCurrency(query.data.settled_amount)}
                       {query.data.is_reconciled ? ' · Conciliada com extrato bancário' : ''}
                     </p>
                   </div>

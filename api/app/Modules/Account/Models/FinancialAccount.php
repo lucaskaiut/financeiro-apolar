@@ -270,6 +270,6 @@ class FinancialAccount extends Model
 
     public function getRemainingAmountAttribute(): float
     {
-        return round((float) $this->value - $this->settled_amount, 2);
+        return max(0.0, round((float) $this->value - $this->settled_amount, 2));
     }
 }

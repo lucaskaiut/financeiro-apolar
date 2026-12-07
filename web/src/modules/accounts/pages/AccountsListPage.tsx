@@ -460,6 +460,9 @@ export default function AccountsListPage() {
           <p className={`font-medium ${a.type === 'receivable' ? 'text-success' : 'text-foreground'}`}>
             {formatCurrency(a.value)}
           </p>
+          {a.settled_amount > 0 && Math.abs(a.settled_amount - a.value) >= 0.005 && (
+            <p className="text-[13px] text-muted">Liquidado: {formatCurrency(a.settled_amount)}</p>
+          )}
           {a.settled_amount > 0 && a.settled_amount < a.value && (
             <p className="text-[13px] text-muted">{formatCurrency(a.remaining_amount)} restante</p>
           )}
@@ -643,6 +646,9 @@ export default function AccountsListPage() {
           <p className={`font-medium ${a.type === 'receivable' ? 'text-success' : 'text-foreground'}`}>
             {formatCurrency(a.value)}
           </p>
+          {a.settled_amount > 0 && Math.abs(a.settled_amount - a.value) >= 0.005 && (
+            <p className="text-[12px] text-muted">Liquidado: {formatCurrency(a.settled_amount)}</p>
+          )}
           {a.settled_amount > 0 && a.settled_amount < a.value && (
             <p className="text-[12px] text-muted">{formatCurrency(a.remaining_amount)} restante</p>
           )}

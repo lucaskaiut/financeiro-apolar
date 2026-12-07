@@ -9,7 +9,7 @@ import { applyApiErrorsToForm } from '@/shared/utils/forms'
 import { toast } from '@/shared/stores/toast.store'
 
 const settleSchema = z.object({
-  value: z.string().refine((v) => v !== '' && Number(v) > 0, 'Informe um valor válido'),
+  value: z.string().refine((v) => v !== '' && Number(v) > 0, 'Informe um valor liquidado válido'),
   settled_at: z.string(),
   method: z.string(),
 })
@@ -45,15 +45,10 @@ export function SettleDialog({
       : undefined,
   })
 
-  const handleSubmit = async (values: SettleFormValues) => {
-    if (account && Number(values.value) > account.remaining_amount + 0.001) {
-      form.setError('value', {
-        type: 'manual',
-        message: `O valor não pode ser maior que o restante (${formatCurrency(account.remaining_amount)}).`,
-      })
-      return
-    }
+  const watchedValue = Number(form.watch('value') || 0)
+  const settledDifference = account ? Math.round((watchedValue - account.remaining_amount) * 100) / 100 : 0
 
+  const handleSubmit = async (values: SettleFormValues) => {
     try {
       await onConfirm({ value: Number(values.value), settled_at: values.settled_at, method: values.method || null })
     } catch (error) {
@@ -92,12 +87,19 @@ export function SettleDialog({
           <div className="rounded-lg bg-surface-2/60 p-3 text-sm">
             <p className="font-medium text-foreground">{account.description}</p>
             <p className="mt-1 text-muted">
-              Valor total: {formatCurrency(account.value)} · Restante: {formatCurrency(account.remaining_amount)}
+              Valor original: {formatCurrency(account.value)} · Restante: {formatCurrency(account.remaining_amount)}
             </p>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <TextField name="value" label="Valor da baixa" type="number" step="0.01" min="0" required />
+            <div className="space-y-1">
+              <TextField name="value" label="Valor liquidado" type="number" step="0.01" min="0" required />
+              {settledDifference > 0.004 && (
+                <p className="text-[13px] text-warning">
+                  {formatCurrency(settledDifference)} acima do restante (juros, multa etc.)
+                </p>
+              )}
+            </div>
             <TextField name="settled_at" label="Data da baixa" type="date" required />
             <TextField name="method" label="Forma de pagamento" placeholder="Ex.: Pix, boleto..." className="sm:col-span-2" />
           </div>

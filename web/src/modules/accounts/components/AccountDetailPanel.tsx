@@ -95,13 +95,13 @@ export function AccountDetailPanel({ account }: { account: Account }) {
 
         <div className="grid gap-4 rounded-lg border border-surface-2 bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <p className="text-[13px] text-muted">Valor total</p>
+            <p className="text-[13px] text-muted">Valor original</p>
             <p className={cn('font-semibold', account.type === 'receivable' ? 'text-success' : 'text-foreground')}>
               {formatCurrency(account.value)}
             </p>
           </div>
           <div>
-            <p className="text-[13px] text-muted">Liquidado</p>
+            <p className="text-[13px] text-muted">Valor liquidado</p>
             <p className="font-semibold text-foreground">{formatCurrency(account.settled_amount)}</p>
           </div>
           <div>

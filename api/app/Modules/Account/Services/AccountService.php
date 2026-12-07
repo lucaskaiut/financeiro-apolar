@@ -353,9 +353,9 @@ class AccountService
         $paidDate = $data['paid_date'] ?? null;
         unset($data['paid_date']);
 
-        $valueChanged = array_key_exists('value', $data);
-
         $account->fill($data);
+        $valueChanged = $account->isDirty('value');
+
         $account->save();
 
         if ($allocationsProvided) {
@@ -400,11 +400,9 @@ class AccountService
         $value = $data['value'] ?? null;
         $value = $value !== null ? round((float) $value, 2) : $remaining;
 
-        if ($value <= 0 || $value > round($remaining + 0.001, 2)) {
-            throw new InvalidArgumentException(sprintf(
-                'O valor da baixa deve ser maior que zero e no máximo igual ao restante da conta (R$ %s).',
-                number_format($remaining, 2, ',', '.'),
-            ));
+        // Permite valor acima do restante (juros, multa): o excedente fica registrado como valor liquidado.
+        if ($value <= 0) {
+            throw new InvalidArgumentException('O valor liquidado deve ser maior que zero.');
         }
 
         $settlement = Settlement::query()->create([
