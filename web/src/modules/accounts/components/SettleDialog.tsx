@@ -6,6 +6,7 @@ import { formatCurrency, toLocalIsoDate } from '@/shared/utils/format'
 import type { Account } from '@/shared/types/models'
 import { isApiError } from '@/shared/api/errors'
 import { applyApiErrorsToForm } from '@/shared/utils/forms'
+import { toast } from '@/shared/stores/toast.store'
 
 const settleSchema = z.object({
   value: z.string().refine((v) => v !== '' && Number(v) > 0, 'Informe um valor válido'),
@@ -45,11 +46,41 @@ export function SettleDialog({
   })
 
   const handleSubmit = async (values: SettleFormValues) => {
+    if (account && Number(values.value) > account.remaining_amount + 0.001) {
+      form.setError('value', {
+        type: 'manual',
+        message: `O valor não pode ser maior que o restante (${formatCurrency(account.remaining_amount)}).`,
+      })
+      return
+    }
+
     try {
       await onConfirm({ value: Number(values.value), settled_at: values.settled_at, method: values.method || null })
     } catch (error) {
-      if (isApiError(error) && error.status === 422) {
-        applyApiErrorsToForm(form, error)
+      if (!isApiError(error)) {
+        toast.error('Não foi possível registrar a baixa', 'Tente novamente em instantes.')
+        return
+      }
+
+      if (error.status === 422) {
+        const formFields = Object.keys(form.getValues())
+        const fieldErrors = Object.fromEntries(
+          Object.entries(error.fieldErrors).filter(([field]) => formFields.includes(field)),
+        )
+        const otherMessages = Object.entries(error.fieldErrors)
+          .filter(([field]) => !formFields.includes(field))
+          .flatMap(([, messages]) => messages)
+
+        applyApiErrorsToForm(form, { ...error, fieldErrors })
+
+        if (otherMessages.length > 0) {
+          toast.error('Não foi possível registrar a baixa', otherMessages[0])
+        }
+        return
+      }
+
+      if (![401, 403].includes(error.status) && error.status < 500) {
+        toast.error('Não foi possível registrar a baixa', error.message)
       }
     }
   }

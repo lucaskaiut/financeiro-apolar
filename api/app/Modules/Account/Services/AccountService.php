@@ -401,7 +401,10 @@ class AccountService
         $value = $value !== null ? round((float) $value, 2) : $remaining;
 
         if ($value <= 0 || $value > round($remaining + 0.001, 2)) {
-            throw new InvalidArgumentException('O valor da baixa é inválido para esta conta.');
+            throw new InvalidArgumentException(sprintf(
+                'O valor da baixa deve ser maior que zero e no máximo igual ao restante da conta (R$ %s).',
+                number_format($remaining, 2, ',', '.'),
+            ));
         }
 
         $settlement = Settlement::query()->create([
